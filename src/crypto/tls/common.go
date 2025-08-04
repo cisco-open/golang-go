@@ -728,11 +728,25 @@ type Config struct {
 	InsecureSkipVerify bool
 
 	// CipherSuites is a list of enabled TLS 1.0–1.2 cipher suites. The order of
-	// the list is ignored. Note that TLS 1.3 ciphersuites are not configurable.
+	// the list is ignored. Note that TLS 1.3 ciphersuites are configurable in
+	// the GoFIPS tool (Nimbus feature).
 	//
 	// If CipherSuites is nil, a safe default list is used. The default cipher
 	// suites might change over time.
 	CipherSuites []uint16
+
+	// Nimbus Feature:
+	// CipherSuitesTLS13 is a list of enabled TLS 1.3 cipher suites. The order
+	// of the list is ignored.
+	//
+	// If CipherSuitesTLS13 is nil, a safe default list is used.
+	// Hardware-based automatic ordering (AES-GCM on hardware with AES
+	// acceleration, ChaCha20-Poly1305 otherwise) is used to decide which
+	// cipher suite to use.
+	//
+	// In FIPS 140-3 mode, only FIPS-approved cipher suites are available
+	// regardless of this configuration.
+	CipherSuitesTLS13 []uint16
 
 	// PreferServerCipherSuites is a legacy field and has no effect.
 	//
@@ -1030,6 +1044,7 @@ func (c *Config) Clone() *Config {
 		ClientCAs:                           c.ClientCAs,
 		InsecureSkipVerify:                  c.InsecureSkipVerify,
 		CipherSuites:                        c.CipherSuites,
+		CipherSuitesTLS13:                   c.CipherSuitesTLS13,
 		PreferServerCipherSuites:            c.PreferServerCipherSuites,
 		SessionTicketsDisabled:              c.SessionTicketsDisabled,
 		SessionTicketKey:                    c.SessionTicketKey,
@@ -1214,6 +1229,26 @@ func (c *Config) cipherSuites(aesGCMPreferred bool) []uint16 {
 // undefined order. For preference ordering, use [Config.cipherSuites].
 func (c *Config) supportedCipherSuites() []uint16 {
 	return c.cipherSuites(false)
+}
+
+// cipherSuitesTLS13 returns the supported TLS 1.3 cipher suites in the
+// preference order. The order is determined by the hardware capabilities
+// of the client and server, and may change over time.
+func (c *Config) cipherSuitesTLS13(aesGCMPreferred bool) []uint16 {
+	cipherSuites := supportedCipherSuitesTLS13(aesGCMPreferred)
+	if c.CipherSuitesTLS13 != nil {
+		cipherSuites = slices.DeleteFunc(cipherSuites, func(id uint16) bool {
+			return !slices.Contains(c.CipherSuitesTLS13, id)
+		})
+	}
+
+	// Apply FIPS filtering if required
+	if fips140tls.Required() || boring.Enabled {
+		cipherSuites = slices.DeleteFunc(cipherSuites, func(id uint16) bool {
+			return !slices.Contains(allowedCipherSuitesTLS13FIPS, id)
+		})
+	}
+	return cipherSuites
 }
 
 var supportedVersions = []uint16{

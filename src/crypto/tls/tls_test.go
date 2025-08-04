@@ -986,6 +986,8 @@ func TestCloneNonFuncFields(t *testing.T) {
 			f.Set(reflect.ValueOf([32]byte{}))
 		case "CipherSuites":
 			f.Set(reflect.ValueOf([]uint16{1, 2}))
+		case "CipherSuitesTLS13":
+			f.Set(reflect.ValueOf([]uint16{1, 2}))
 		case "CurvePreferences":
 			f.Set(reflect.ValueOf([]CurveID{CurveP256}))
 		case "Renegotiation":

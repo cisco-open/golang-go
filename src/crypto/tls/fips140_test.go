@@ -13,6 +13,7 @@ import (
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/tls/internal/fips140tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"fmt"
@@ -679,4 +680,38 @@ func fipsCert(t *testing.T, name string, key any, parent *fipsCertificate, mode 
 	})
 
 	return &fipsCertificate{name, org, parentOrg, der, cert, key, fipsOK}
+}
+
+func TestConfigCipherSuitesTLS13FIPS(t *testing.T) {
+	if !fips140tls.Required() && !boring.Enabled {
+		t.Skip("skipping FIPS test when not in FIPS mode")
+	}
+
+	// Test that only FIPS-approved TLS 1.3 cipher suites are returned in FIPS mode
+	config := &Config{
+		CipherSuitesTLS13: []uint16{
+			TLS_AES_128_GCM_SHA256,       // FIPS approved
+			TLS_AES_256_GCM_SHA384,       // FIPS approved
+			TLS_CHACHA20_POLY1305_SHA256, // NOT FIPS approved
+		},
+	}
+
+	got := config.cipherSuitesTLS13(true)
+	want := []uint16{
+		TLS_AES_128_GCM_SHA256,
+		TLS_AES_256_GCM_SHA384,
+		// TLS_CHACHA20_POLY1305_SHA256 should be filtered out
+	}
+
+	if len(got) != len(want) {
+		t.Errorf("cipherSuitesTLS13() in FIPS mode returned %d cipher suites, want %d", len(got), len(want))
+		return
+	}
+
+	for i, suite := range want {
+		if got[i] != suite {
+			t.Errorf("cipherSuitesTLS13() in FIPS mode = %v, want %v", got, want)
+			break
+		}
+	}
 }

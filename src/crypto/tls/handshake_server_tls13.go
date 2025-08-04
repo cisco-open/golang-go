@@ -13,7 +13,6 @@ import (
 	"crypto/hpke"
 	"crypto/internal/fips140/tls13"
 	"crypto/rsa"
-	"crypto/tls/internal/fips140tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -176,13 +175,7 @@ func (hs *serverHandshakeStateTLS13) processClientHello() error {
 	hs.hello.sessionId = hs.clientHello.sessionId
 	hs.hello.compressionMethod = compressionNone
 
-	preferenceList := defaultCipherSuitesTLS13
-	if !hasAESGCMHardwareSupport || !isAESGCMPreferred(hs.clientHello.cipherSuites) {
-		preferenceList = defaultCipherSuitesTLS13NoAES
-	}
-	if fips140tls.Required() {
-		preferenceList = allowedCipherSuitesTLS13FIPS
-	}
+	preferenceList := c.config.cipherSuitesTLS13(hasAESGCMHardwareSupport && isAESGCMPreferred(hs.clientHello.cipherSuites))
 	for _, suiteID := range preferenceList {
 		hs.suite = mutualCipherSuiteTLS13(hs.clientHello.cipherSuites, suiteID)
 		if hs.suite != nil {

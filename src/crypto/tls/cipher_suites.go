@@ -114,6 +114,16 @@ func CipherSuiteName(id uint16) string {
 	return fmt.Sprintf("0x%04X", id)
 }
 
+// CipherSuiteTLS13Name returns the name of the TLS 1.3 cipher suite with the given ID,
+// or a fallback representation of the ID value if the cipher suite is not implemented
+// by this package.
+func CipherSuiteTLS13Name(id uint16) string {
+	if suite := cipherSuiteTLS13ByID(id); suite != nil {
+		return suite.name
+	}
+	return fmt.Sprintf("0x%04X", id)
+}
+
 const (
 	// suiteECDHE indicates that the cipher suite involves elliptic curve
 	// Diffie-Hellman. This means that it should only be selected when the
@@ -196,6 +206,7 @@ func selectCipherSuite(ids, supportedIDs []uint16, ok func(*cipherSuite) bool) *
 // algorithm to be used with HKDF. See RFC 8446, Appendix B.4.
 type cipherSuiteTLS13 struct {
 	id     uint16
+	name   string
 	keyLen int
 	aead   func(key, fixedNonce []byte) aead
 	hash   crypto.Hash
@@ -212,9 +223,9 @@ type cipherSuiteTLS13 struct {
 //
 //go:linkname cipherSuitesTLS13
 var cipherSuitesTLS13 = []*cipherSuiteTLS13{ // TODO: replace with a map.
-	{TLS_AES_128_GCM_SHA256, 16, aeadAESGCMTLS13, crypto.SHA256},
-	{TLS_CHACHA20_POLY1305_SHA256, 32, aeadChaCha20Poly1305, crypto.SHA256},
-	{TLS_AES_256_GCM_SHA384, 32, aeadAESGCMTLS13, crypto.SHA384},
+	{TLS_AES_128_GCM_SHA256, "TLS_AES_128_GCM_SHA256", 16, aeadAESGCMTLS13, crypto.SHA256},
+	{TLS_CHACHA20_POLY1305_SHA256, "TLS_CHACHA20_POLY1305_SHA256", 32, aeadChaCha20Poly1305, crypto.SHA256},
+	{TLS_AES_256_GCM_SHA384, "TLS_AES_256_GCM_SHA384", 32, aeadAESGCMTLS13, crypto.SHA384},
 }
 
 // cipherSuitesPreferenceOrder is the order in which we'll select (on the

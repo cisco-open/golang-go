@@ -74,6 +74,16 @@ func supportedCipherSuites(aesGCMPreferred bool) []uint16 {
 	}
 }
 
+// defaults ciphersuites are the same as supportedCipherSuites for TLS 1.3. No
+// suites have been disabled by default.
+func supportedCipherSuitesTLS13(aesGCMPreferred bool) []uint16 {
+	if aesGCMPreferred {
+		return slices.Clone(defaultCipherSuitesTLS13)
+	} else {
+		return slices.Clone(defaultCipherSuitesTLS13NoAES)
+	}
+}
+
 func defaultCipherSuites(aesGCMPreferred bool) []uint16 {
 	cipherSuites := supportedCipherSuites(aesGCMPreferred)
 	return slices.DeleteFunc(cipherSuites, func(c uint16) bool {
@@ -81,8 +91,8 @@ func defaultCipherSuites(aesGCMPreferred bool) []uint16 {
 	})
 }
 
-// defaultCipherSuitesTLS13 is also the preference order, since there are no
-// disabled by default TLS 1.3 cipher suites. The same AES vs ChaCha20 logic as
+// defaultCipherSuitesTLS13 contains the default TLS 1.3 cipher suites, with
+// automatic hardware-based ordering. The same AES vs ChaCha20 logic as
 // cipherSuitesPreferenceOrder applies.
 //
 // defaultCipherSuitesTLS13 should be an internal detail,
